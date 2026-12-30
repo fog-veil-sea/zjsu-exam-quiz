@@ -1,4 +1,4 @@
-const CACHE_NAME = "zjsu-exam-hub-v4";
+const CACHE_NAME = "zjsu-exam-hub-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -28,19 +28,35 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   // Never cache GitHub API sync traffic
   if (url.hostname === "api.github.com") return;
-  // Stale-while-revalidate for same-origin app shell so offline opens instantly and online gets updates
-  if (url.origin === self.location.origin) {
+  if (url.origin !== self.location.origin) return;
+
+  // Network-first for HTML navigation so online devices ALWAYS get newest version immediately,
+  // while offline/blocked devices seamlessly fall back to cached shell!
+  const isHtml = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+  if (isHtml) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        }).catch(() => cached);
-        return cached || net;
-      })
+      fetch(req, { cache: "no-cache" }).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
     );
+    return;
   }
+
+  // Cache-first for static icons & manifest
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const net = fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => cached);
+      return cached || net;
+    })
+  );
 });
