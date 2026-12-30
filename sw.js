@@ -1,4 +1,4 @@
-const CACHE_NAME = "zjsu-exam-hub-v3";
+const CACHE_NAME = "zjsu-exam-hub-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
